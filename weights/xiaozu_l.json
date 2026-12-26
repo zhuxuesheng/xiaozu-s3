@@ -1,0 +1,40 @@
+{
+ "config": {
+  "d_model": 192,
+  "n_layers": 6,
+  "n_heads": 8,
+  "ffn_mult": 4.0,
+  "policy_dim": 128,
+  "value_dim": 128,
+  "abs_bias": false,
+  "swiglu": true,
+  "dropout": 0.0,
+  "attack_feats": true,
+  "reply_head": false,
+  "value_detach": true
+ },
+ "params": 2790711,
+ "step": 80000,
+ "val": {
+  "p_loss": 1.7150471798706055,
+  "v_loss": 0.2765014172267914,
+  "top1": 0.49249,
+  "top3": 0.77704,
+  "in_topk": 0.81524,
+  "regret_in_topk": 39.591126539423975
+ },
+ "inputs": "tokens int64 [B,90]: 0 empty, 1..7 side-to-move K A B N R C P, 8..14 opponent; board flipped so the side to move is at ranks 0..4",
+ "outputs": "policy [B,8100] logits for move from*90+to (normalised frame); wdl [B,3] logits",
+ "check": {
+  "fp32": {
+   "bytes": 11281666,
+   "max_abs_policy_diff": 2.4318695068359375e-05,
+   "chosen_move_agreement": 1.0
+  },
+  "int8": {
+   "bytes": 3150283,
+   "max_abs_policy_diff": 0.29764556884765625,
+   "chosen_move_agreement": 0.99560546875
+  }
+ }
+}

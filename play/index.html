@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小卒 · 中国象棋</title>
+<style>
+  :root {
+    --ink: #3a2a18;
+    --red: #b3261e;
+    --green: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, #f5eee0 0%, #e8dcc5 100%);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    color: var(--ink);
+  }
+  .wrap { display: flex; gap: 28px; align-items: flex-start; padding: 20px; flex-wrap: wrap; justify-content: center; }
+  .board-wrap { position: relative; }
+  #board {
+    position: relative; width: 540px; height: 600px; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 10px 30px rgba(60,40,10,.35), inset 0 0 0 2px #a97c45;
+    background: radial-gradient(ellipse at 30% 20%, #f3ddb0, #e2c58e 60%, #d8b67b);
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+  }
+  #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .piece {
+    position: absolute; width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "KaiTi", "STKaiti", "KaiTi_GB2312", "SimSun", serif;
+    font-size: 31px; font-weight: 700; line-height: 1;
+    background: radial-gradient(circle at 35% 30%, #fffdf2, #eddbb0 62%, #d8bc82);
+    border: 1.5px solid #8a6a3a;
+    box-shadow: 0 2px 4px rgba(40,25,5,.45), inset 0 0 0 3px rgba(255,255,255,.35);
+    pointer-events: none; transition: box-shadow .12s;
+  }
+  .piece.red { color: var(--red); }
+  .piece.black { color: #1d2733; }
+  .piece.selected { box-shadow: 0 0 0 4px #f2a900, 0 3px 8px rgba(40,25,5,.5), inset 0 0 0 3px rgba(255,255,255,.35); }
+  .last-move {
+    position: absolute; width: 54px; height: 54px; border-radius: 8px;
+    border: 3px solid rgba(46, 90, 150, .55); pointer-events: none;
+  }
+  .dot {
+    position: absolute; width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(46, 125, 50, .6); box-shadow: 0 0 0 3px rgba(46,125,50,.25);
+    pointer-events: none;
+  }
+  .cap-ring {
+    position: absolute; width: 54px; height: 54px; border-radius: 50%;
+    border: 3px solid rgba(46, 125, 50, .85); pointer-events: none;
+  }
+  .panel {
+    width: 282px; background: rgba(255,250,240,.82); border-radius: 14px; padding: 18px 18px 14px;
+    box-shadow: 0 8px 24px rgba(60,40,10,.18); border: 1px solid rgba(169,124,69,.35);
+  }
+  .panel h1 { margin: 0 0 2px; font-size: 21px; letter-spacing: 1px; }
+  .sub { font-size: 12px; color: #7a6448; margin-bottom: 12px; }
+  .conn {
+    font-size: 12px; padding: 7px 10px; border-radius: 8px; margin-bottom: 10px;
+    background: #f1e7d2; border: 1px solid rgba(169,124,69,.3); color: #6b573d;
+  }
+  .conn.ok { background: #e8f4e8; border-color: #9bcfa0; color: #1b5e20; }
+  .conn.warn { background: #fdf0e3; border-color: #e2b98a; color: #8a4b12; }
+  .status {
+    font-size: 15px; font-weight: 600; padding: 10px 12px; border-radius: 9px;
+    background: #f6ead2; border: 1px solid rgba(169,124,69,.3); min-height: 44px;
+    display: flex; align-items: center;
+  }
+  .status.thinking { background: #e9f0fb; border-color: #a9c4e8; color: #1e4b8f; }
+  .status.win { background: #e6f4e6; border-color: #9bcfa0; color: #1b5e20; }
+  .status.lose { background: #fbe9e7; border-color: #e0a39c; color: #8e1b12; }
+  .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 76px; padding: 9px 6px; border-radius: 9px; font-size: 13px; cursor: pointer;
+    border: 1px solid #a97c45; background: linear-gradient(#fbf3e2, #eedcb8); color: #4a3520;
+    font-family: inherit; transition: transform .05s, filter .1s;
+  }
+  button:hover { filter: brightness(1.04); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary {
+    flex: 1 1 100%; background: linear-gradient(#d9edff, #b9d8fb); border-color: #6b98cc; color: #173e6e;
+    font-weight: 600; font-size: 14px; padding: 11px 8px;
+  }
+  button.primary.connected { background: linear-gradient(#dff3df, #bfe4c1); border-color: #7fb585; color: #1b5e20; }
+  .meta { margin-top: 10px; font-size: 12px; color: #7a6448; line-height: 1.7; }
+  .meta b { color: #4a3520; }
+  .hint { margin-top: 8px; font-size: 12px; color: #8a7458; line-height: 1.6; }
+  .spinner {
+    display: inline-block; width: 13px; height: 13px; border: 2px solid #9cb8e0;
+    border-top-color: #1e4b8f; border-radius: 50%; margin-right: 8px;
+    animation: spin .8s linear infinite; vertical-align: -1px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board-wrap">
+    <div id="board" title="点击你的棋子，再点亮点目标走子">
+      <svg id="lines" viewBox="0 0 540 600" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="layers"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h1>小卒 · 中国象棋</h1>
+    <div class="sub">ESP32-S3 · Xiaozu-L int8 · 约 2.8 秒/步</div>
+    <div id="conn" class="conn">未连接板子</div>
+    <div id="status" class="status">准备中…</div>
+    <div class="btns">
+      <button id="btnConnect" class="primary">🔌 连接板子（USB 串口）</button>
+      <button id="btnRed">新局·我执红</button>
+      <button id="btnBlack">新局·我执黑</button>
+      <button id="btnUndo">悔棋</button>
+    </div>
+    <div class="meta">
+      <div>步数：<b id="moves">0</b></div>
+      <div>引擎上步：<b id="eng">—</b></div>
+    </div>
+    <div class="hint">
+      点自己的棋子选中，绿点 = 可以走的点；<br>
+      再点一次棋子取消选择。红方先行。
+    </div>
+  </div>
+</div>
+<script src="xiangqi_rules.js"></script>
+<script>
+const FILES = "abcdefghi";
+const CELL = 60, MARGIN = 30;
+const CN = { K:"帅", A:"仕", B:"相", N:"马", R:"车", C:"炮", P:"兵",
+             k:"将", a:"士", b:"象", n:"马", r:"车", c:"炮", p:"卒" };
+const START_FEN = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
+const SERVER_BASE = (location.protocol === "file:") ? "http://127.0.0.1:8765" : "";
+
+const boardEl = document.getElementById("board");
+const layersEl = document.getElementById("layers");
+const statusEl = document.getElementById("status");
+const connEl = document.getElementById("conn");
+const movesEl = document.getElementById("moves");
+const engEl = document.getElementById("eng");
+
+/* ---------------- game state (local-first) ---------------- */
+let st = XQRules.parseFen(START_FEN);   // {board, side, halfmove, fullmove}
+let human = XQRules.RED;                 // RED | BLACK
+let history = [];                        // uci strings
+let undoStack = [];                      // {state(clone before ply), uci}
+let posKeys = [XQRules.posKey(st)];      // repetition tracking
+let selected = null;
+let busy = false, busyText = "";
+let outcomeObj = null;
+let engineMove = null, engineMs = null;
+
+function legalNow() {
+  return (st.side === human && !outcomeObj) ? XQRules.legalMoves(st).map(XQRules.moveToUci) : [];
+}
+
+/* ---------------- connections ---------------- */
+let serial = null;       // { port, writer, onLine }
+let serverOk = false;
+
+function setConnUI() {
+  if (serial) { connEl.textContent = "🟢 已直连板子（Web Serial）"; connEl.className = "conn ok"; }
+  else if (serverOk) { connEl.textContent = "🟢 已连接本地服务（串口转发）"; connEl.className = "conn ok"; }
+  else { connEl.textContent = "⚪ 未连接板子 —— 点上面按钮选 COM 口"; connEl.className = "conn warn"; }
+  document.getElementById("btnConnect").textContent = serial ? "🔌 已连接（点此换端口）" : "🔌 连接板子（USB 串口）";
+  document.getElementById("btnConnect").classList.toggle("connected", !!serial);
+}
+function setConnOk(txt) { connEl.textContent = txt; connEl.className = "conn ok"; }
+
+/* ---------------- Web Serial ---------------- */
+async function connectSerial() {
+  if (!("serial" in navigator)) { alert("这个浏览器不支持 Web Serial。请用 Edge 或 Chrome 打开本页面。"); return; }
+  try {
+    if (serial) { try { await serial.writer.close(); await serial.reader.cancel(); } catch (e) {} serial = null; }
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    const writer = port.writable.getWriter();
+    const reader = port.readable.getReader();
+    const dec = new TextDecoder();
+    const obj = { port, writer, reader, buf: "", onLine: null };
+    serial = obj;
+    (async () => {   // read loop
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          obj.buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = obj.buf.indexOf("\n")) >= 0) {
+            const line = obj.buf.slice(0, i).replace(/\r/g, "");
+            obj.buf = obj.buf.slice(i + 1);
+            if (obj.onLine) obj.onLine(line);
+          }
+        }
+      } catch (e) { /* disconnected */ }
+      if (serial === obj) { serial = null; setConnUI(); render(); }
+    })();
+    await serialSend("uci");
+    await serialWait(l => l.trim() === "uciok", 4000);
+    setConnUI(); render();
+  } catch (e) {
+    alert("连接失败：" + (e && e.message ? e.message : e));
+    serial = null; setConnUI(); render();
+  }
+}
+function serialSend(s) { return serial.writer.write(new TextEncoder().encode(s + "\n")); }
+function serialWait(pred, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const obj = serial;
+    const to = setTimeout(() => { obj.onLine = null; reject(new Error("等板子响应超时")); }, timeoutMs);
+    obj.onLine = (line) => {
+      if (pred(line)) { clearTimeout(to); obj.onLine = null; resolve(line); }
+    };
+  });
+}
+async function engineGoSerial(fen) {
+  let ms = null, best = null;
+  const p = new Promise((resolve, reject) => {
+    const obj = serial;
+    const to = setTimeout(() => { obj.onLine = null; reject(new Error("板子响应超时")); }, 20000);
+    obj.onLine = (line) => {
+      const t = line.trim();
+      if (t.startsWith("info")) {
+        const mm = t.match(/time\s+(\d+)/);
+        if (mm) ms = parseInt(mm[1], 10);
+      } else if (t.startsWith("bestmove")) {
+        clearTimeout(to); obj.onLine = null;
+        best = t.split(/\s+/)[1] || null;
+        resolve();
+      }
+    };
+  });
+  await serialSend("position fen " + fen);
+  await serialSend("go");
+  await p;
+  if (!best) throw new Error("板子没回 bestmove");
+  return { best, ms };
+}
+
+/* ---------------- engine (serial or local server) ---------------- */
+async function engineGo(fen) {
+  if (serial) return await engineGoSerial(fen);
+  if (serverOk) {
+    const r = await fetch(SERVER_BASE + "/api/engine", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ fen }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "服务出错");
+    return { best: j.bestmove, ms: j.ms };
+  }
+  throw new Error("还没连接板子，请先点「🔌 连接板子」");
+}
+
+/* ---------------- game flow ---------------- */
+function pushPly(uci) {
+  undoStack.push({ state: XQRules.cloneState(st), uci });
+  XQRules.applyMove(st, XQRules.uciToMove(uci));
+  history.push(uci);
+  posKeys.push(XQRules.posKey(st));
+}
+
+function checkOutcome() {
+  const oc = XQRules.outcome(st);
+  if (oc) return oc;
+  const k = XQRules.posKey(st);
+  let n = 0; for (const kk of posKeys) if (kk === k) n++;
+  if (n >= 3) return { winner: "draw", reason: "repetition" };
+  return null;
+}
+
+function newGame(side) {
+  human = side === "black" ? XQRules.BLACK : XQRules.RED;
+  st = XQRules.parseFen(START_FEN);
+  history = []; undoStack = []; posKeys = [XQRules.posKey(st)];
+  selected = null; outcomeObj = null; engineMove = null; engineMs = null;
+  render();
+  if (st.side !== human) engineReply();
+}
+
+async function engineReply() {
+  busy = true; busyText = "电脑思考中…"; selected = null; render();
+  try {
+    const fen = XQRules.fenOf(st);
+    const r = await engineGo(fen);
+    const m = XQRules.uciToMove(r.best);
+    if (!XQRules.legalMoves(st).includes(m)) throw new Error("引擎返回非法着法 " + r.best);
+    pushPly(r.best);
+    engineMove = r.best; engineMs = r.ms;
+    outcomeObj = checkOutcome();
+  } catch (e) {
+    alert("引擎出错：" + (e && e.message ? e.message : e));
+  }
+  busy = false; busyText = "";
+  render();
+}
+
+async function playerMove(uci) {
+  if (!XQRules.legalMoves(st).map(XQRules.moveToUci).includes(uci)) return;
+  selected = null;
+  pushPly(uci);
+  outcomeObj = checkOutcome();
+  render();
+  if (!outcomeObj && st.side !== human) await engineReply();
+}
+
+function undo() {
+  if (!undoStack.length || busy) return;
+  let first = true;
+  while (undoStack.length && (first || st.side !== human)) {
+    const e = undoStack.pop();
+    st = e.state; history.pop(); posKeys.pop(); first = false;
+  }
+  outcomeObj = null; selected = null; engineMs = null; engineMove = null;
+  render();
+  if (st.side !== human) engineReply();   // 执黑首手悔棋后让引擎重走
+}
+
+/* ---------------- render ---------------- */
+function sqXY(sq) {
+  const f = FILES.indexOf(sq[0]);
+  const r = parseInt(sq.slice(1), 10);
+  return [MARGIN + f * CELL, MARGIN + (9 - r) * CELL];
+}
+
+function render() {
+  layersEl.innerHTML = "";
+
+  if (history.length) {
+    const last = history[history.length - 1];
+    for (const sq of [last.slice(0, 2), last.slice(2)]) {
+      const [x, y] = sqXY(sq);
+      const d = document.createElement("div");
+      d.className = "last-move";
+      d.style.left = (x - 27) + "px"; d.style.top = (y - 27) + "px";
+      layersEl.appendChild(d);
+    }
+  }
+
+  for (let row = 0; row < 10; row++) {
+    const rank = 9 - row;
+    for (let f = 0; f < 9; f++) {
+      const ch = st.board[rank * 9 + f];
+      if (!ch) continue;
+      const sq = FILES[f] + rank;
+      const [x, y] = sqXY(sq);
+      const d = document.createElement("div");
+      d.className = "piece " + ((ch >= "A" && ch <= "Z") ? "red" : "black");
+      if (selected === sq) d.classList.add("selected");
+      d.style.left = (x - 26) + "px"; d.style.top = (y - 26) + "px";
+      d.textContent = CN[ch] || "?";
+      layersEl.appendChild(d);
+    }
+  }
+
+  const legal = legalNow();
+  if (selected && !busy) {
+    for (const m of legal) {
+      if (m.slice(0, 2) !== selected) continue;
+      const to = m.slice(2);
+      const [x, y] = sqXY(to);
+      const occupied = st.board[(9 - parseInt(to[1], 10)) * 9 + FILES.indexOf(to[0])] !== "";
+      const d = document.createElement("div");
+      if (occupied) {
+        d.className = "cap-ring";
+        d.style.left = (x - 27) + "px"; d.style.top = (y - 27) + "px";
+      } else {
+        d.className = "dot";
+        d.style.left = (x - 9) + "px"; d.style.top = (y - 9) + "px";
+      }
+      layersEl.appendChild(d);
+    }
+  }
+
+  updateStatus();
+  movesEl.textContent = history.length;
+  engEl.textContent = engineMs != null ? (engineMs / 1000).toFixed(2) + " s" : "—";
+  document.getElementById("btnUndo").disabled = busy || !undoStack.length;
+  document.getElementById("btnRed").disabled = busy;
+  document.getElementById("btnBlack").disabled = busy;
+  document.getElementById("btnConnect").disabled = false;
+}
+
+function updateStatus() {
+  statusEl.className = "status";
+  if (busy) {
+    statusEl.classList.add("thinking");
+    statusEl.innerHTML = '<span class="spinner"></span>' + (busyText || "电脑思考中…");
+    return;
+  }
+  if (outcomeObj) {
+    const w = outcomeObj.winner;
+    const map = { "checkmate": "将死", "stalemate": "困毙", "repetition": "重复局面",
+                  "60-move rule": "60 回合规则", "insufficient material": "子力不足" };
+    const rs = map[outcomeObj.reason] || outcomeObj.reason;
+    if (w === "draw") statusEl.textContent = "和棋（" + rs + "）";
+    else if ((w === "red") === (human === XQRules.RED)) {
+      statusEl.classList.add("win"); statusEl.textContent = "🎉 你赢了！（" + rs + "）";
+    } else {
+      statusEl.classList.add("lose"); statusEl.textContent = "你输了…（" + rs + "）";
+    }
+    return;
+  }
+  if (!serial && !serverOk) {
+    statusEl.textContent = "先点上面「连接板子」选 COM 口";
+    return;
+  }
+  if (st.side === human) {
+    statusEl.textContent = "轮到你走（" + (human === XQRules.RED ? "红方" : "黑方") + "）" +
+      (XQRules.inCheck(st, human) ? " · 被将军！" : "");
+  } else {
+    statusEl.classList.add("thinking");
+    statusEl.innerHTML = '<span class="spinner"></span>电脑思考中…';
+  }
+}
+
+/* ---------------- interaction ---------------- */
+function onSquare(sq) {
+  if (busy || outcomeObj || st.side !== human) return;
+  const legal = legalNow();
+  const froms = new Set(legal.map(m => m.slice(0, 2)));
+  if (selected) {
+    const u = selected + sq;
+    if (legal.includes(u)) { playerMove(u); return; }
+    if (sq === selected) { selected = null; render(); return; }
+  }
+  if (froms.has(sq)) { selected = sq; render(); return; }
+  selected = null;
+  render();
+}
+
+boardEl.addEventListener("click", (e) => {
+  const rect = boardEl.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (540 / rect.width);
+  const y = (e.clientY - rect.top) * (600 / rect.height);
+  const f = Math.round((x - MARGIN) / CELL);
+  const r = Math.round((y - MARGIN) / CELL);
+  if (f < 0 || f > 8 || r < 0 || r > 9) return;
+  if (Math.abs(x - (MARGIN + f * CELL)) > CELL * 0.48) return;
+  if (Math.abs(y - (MARGIN + r * CELL)) > CELL * 0.48) return;
+  onSquare(FILES[f] + (9 - r));
+});
+
+document.getElementById("btnRed").addEventListener("click", () => newGame("red"));
+document.getElementById("btnBlack").addEventListener("click", () => newGame("black"));
+document.getElementById("btnUndo").addEventListener("click", undo);
+document.getElementById("btnConnect").addEventListener("click", connectSerial);
+
+/* 静态棋盘线只画一次 */
+let linesDrawn = false;
+function drawLinesStatic() {
+  if (linesDrawn) return; linesDrawn = true;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("lines");
+  function mk(tag, attrs) {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  const g = mk("g", { stroke: "#6b4a26", "stroke-width": 1.6, "stroke-linecap": "round" });
+  svg.appendChild(mk("rect", { x: 18, y: 18, width: 504, height: 564, rx: 4, fill: "none",
+                               stroke: "#5a3c1e", "stroke-width": 3 }));
+  for (let r = 0; r < 10; r++) {
+    const y = MARGIN + r * CELL;
+    g.appendChild(mk("line", { x1: MARGIN, y1: y, x2: 540 - MARGIN, y2: y }));
+  }
+  for (let f = 0; f < 9; f++) {
+    const x = MARGIN + f * CELL;
+    if (f === 0 || f === 8) {
+      g.appendChild(mk("line", { x1: x, y1: MARGIN, x2: x, y2: 600 - MARGIN }));
+    } else {
+      g.appendChild(mk("line", { x1: x, y1: MARGIN, x2: x, y2: MARGIN + 4 * CELL }));
+      g.appendChild(mk("line", { x1: x, y1: MARGIN + 5 * CELL, x2: x, y2: 600 - MARGIN }));
+    }
+  }
+  const x3 = MARGIN + 3 * CELL, x5 = MARGIN + 5 * CELL;
+  g.appendChild(mk("line", { x1: x3, y1: MARGIN, x2: x5, y2: MARGIN + 2 * CELL }));
+  g.appendChild(mk("line", { x1: x5, y1: MARGIN, x2: x3, y2: MARGIN + 2 * CELL }));
+  g.appendChild(mk("line", { x1: x3, y1: MARGIN + 7 * CELL, x2: x5, y2: MARGIN + 9 * CELL }));
+  g.appendChild(mk("line", { x1: x5, y1: MARGIN + 7 * CELL, x2: x3, y2: MARGIN + 9 * CELL }));
+  svg.appendChild(g);
+  const t1 = mk("text", { x: 118, y: 309, "text-anchor": "middle", "font-size": 27,
+    fill: "#8a5a2b", "font-family": "KaiTi, STKaiti, serif", "letter-spacing": "14", opacity: 0.85 });
+  t1.textContent = "楚河";
+  const t2 = mk("text", { x: 420, y: 309, "text-anchor": "middle", "font-size": 27,
+    fill: "#8a5a2b", "font-family": "KaiTi, STKaiti, serif", "letter-spacing": "14", opacity: 0.85 });
+  t2.textContent = "汉界";
+  svg.appendChild(t1); svg.appendChild(t2);
+}
+
+/* ---------------- start (all declarations are ready here) ---------------- */
+(async function init() {
+  drawLinesStatic();
+  if (!("serial" in navigator)) {
+    document.getElementById("btnConnect").style.display = "none";
+    connEl.textContent = "此浏览器不支持 Web Serial（请用 Edge / Chrome）";
+    connEl.className = "conn warn";
+  } else {
+    setConnUI();
+  }
+  // 检测可选的本地服务（Python 转发）
+  try {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 900);
+    const r = await fetch(SERVER_BASE + "/api/status", { signal: ctl.signal });
+    clearTimeout(to);
+    if (r.ok) { serverOk = true; setConnUI(); }
+  } catch (e) { /* 无服务：纯静态也能用 Web Serial */ }
+  newGame("red");
+})();
+</script>
+</body>
+</html>

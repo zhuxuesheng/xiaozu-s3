@@ -1,0 +1,50 @@
+# --- third-party downloads / toolchains (large, re-downloadable) ---
+tools/
+
+# --- ESP-IDF build output ---
+esp/build/
+esp/sdkconfig
+esp/*.log
+
+# --- PC build output & scratch ---
+c/*.exe
+c/*.log
+c/res_*.txt
+c/exp_*.log
+c/run_*.log
+c/build_i8.log
+
+# --- browser automation profile / screenshots / logs ---
+play/_edge_profile/
+play/*.log
+play/*.png
+
+# --- python cache ---
+__pycache__/
+*.pyc
+
+# --- large generated test dump (regenerate: node gen_infer_vectors.js) ---
+tests/infer_vectors.txt
+tests/result_*.txt
+tests/*.log
+tests/g*.txt
+tests/asan_log.txt
+
+# --- one-off scratch / diagnostics from development ---
+c/diag_*.c
+c/probe_best.c
+c/infer_i8_v2bak.c
+c/patch_*.py
+c/finish_*.py
+c/fix_*.py
+c/test_bat*.py
+c/result_*.txt
+c/run_*.txt
+c/run_*.out
+diag_forward.py
+err.txt
+o.txt
+out.txt
+tests/run_log.txt
+weights/xiaozu-l.json
+run_test.py
